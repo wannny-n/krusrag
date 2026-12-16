@@ -4,10 +4,12 @@ Set-Location $PSScriptRoot
 $python=Join-Path $PSScriptRoot 'runtime/python/python.exe'
 if (-not (Test-Path $python)) { $python=Join-Path $PSScriptRoot '.venv/Scripts/python.exe' }
 if (-not (Test-Path $python)) { throw 'Python runtime missing. See README.md.' }
-if (-not (Test-Path 'data/index.json')) { throw 'Search index missing. Run scripts/build_index.py.' }
+if (-not (Test-Path 'data/index.json')) { throw 'Search index missing. Run Install.cmd or follow README.md.' }
 $config=Get-Content 'config/settings.json' -Raw | ConvertFrom-Json
-$config.model=$Model
-$config | ConvertTo-Json | Set-Content 'config/settings.json' -Encoding utf8
+if ($config.model -ne $Model) {
+    $config.model=$Model
+    $config | ConvertTo-Json | Set-Content 'config/settings.json' -Encoding utf8
+}
 try { $health=Invoke-RestMethod 'http://127.0.0.1:8081/health' -TimeoutSec 2 } catch { $health=$null }
 if (-not $health) {
     $result=& "$PSScriptRoot/scripts/run_llama.ps1" -Model $Model -Backend $Backend -Background

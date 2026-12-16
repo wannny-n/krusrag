@@ -1,11 +1,14 @@
 param([ValidateSet('qwen35-2b','qwen3-4b','qwen3-1.7b')][string]$Model='qwen35-2b',[switch]$SourcesOnly)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-$python=Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+$python=Join-Path $PSScriptRoot 'runtime/python/python.exe'
+if (-not (Test-Path $python)) { $python=Join-Path $PSScriptRoot '.venv/Scripts/python.exe' }
 if (-not (Test-Path 'data/index.json')) { throw 'Index is not ready yet. See reports/index-build.log.' }
 $config=Get-Content 'config/settings.json' -Raw | ConvertFrom-Json
-$config.model=$Model
-$config | ConvertTo-Json | Set-Content 'config/settings.json' -Encoding utf8
+if ($config.model -ne $Model) {
+    $config.model=$Model
+    $config | ConvertTo-Json | Set-Content 'config/settings.json' -Encoding utf8
+}
 if (-not $SourcesOnly) {
     try { $health=Invoke-RestMethod 'http://127.0.0.1:8081/health' -TimeoutSec 2 } catch { $health=$null }
     if (-not $health) {
