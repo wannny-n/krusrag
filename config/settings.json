@@ -1,0 +1,12 @@
+﻿{
+    "llm_url":  "http://127.0.0.1:8081/v1/chat/completions",
+    "model":  "qwen35-2b",
+    "max_tokens":  384,
+    "timeout_seconds":  52,
+    "context_chars":  1800,
+    "top_k":  5,
+    "min_similarity":  0.79,
+    "priority_bonus":  0.2,
+    "embedding_threads":  2,
+    "strict_evidence":  false
+}
