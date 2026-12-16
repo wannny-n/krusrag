@@ -2,6 +2,14 @@ param([switch]$Offline,[switch]$CpuOnly)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Get-PackageDigest([string]$Path) {
+    $stream=[IO.File]::OpenRead($Path)
+    try {
+        $algo=[Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($algo.ComputeHash($stream)).Replace('-','') }
+        finally { $algo.Dispose() }
+    } finally { $stream.Dispose() }
+}
 function Find-LocalPackage([string]$Name){
     foreach($dir in @($PSScriptRoot,(Split-Path -Parent $PSScriptRoot))){
         $path=Join-Path $dir $Name
@@ -12,15 +20,19 @@ $release='https://github.com/wannny-n/krusrag/releases/download/v1.0.0'
 function Get-ReleasePackage([string]$Name,[string]$Hash){
     $final=Join-Path $PSScriptRoot $Name
     $part=$final+'.part'
+    if([IO.File]::Exists($part) -and (Get-PackageDigest $part) -eq $Hash){
+        [IO.File]::Move($part,$final)
+        return $final
+    }
     Write-Host "Downloading $Name from GitHub Releases..."
     if (!(Get-Command curl.exe -ErrorAction SilentlyContinue)){throw 'curl.exe not found. Download the release ZIP manually.'}
     & curl.exe -fL --proto '=https' --proto-redir '=https' --connect-timeout 30 --retry 3 --progress-bar -C - -o $part "$release/$Name"
     if($LASTEXITCODE -ne 0){
-        if(!(Test-Path -LiteralPath $part) -or (Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $Hash){
+        if(!(Test-Path -LiteralPath $part) -or (Get-PackageDigest $part) -ne $Hash){
             throw "Could not download $Name. Run Install.cmd again to resume, or download the ZIP manually."
         }
     }
-    if((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $Hash){
+    if((Get-PackageDigest $part) -ne $Hash){
         Move-Item -LiteralPath $part -Destination ($part+'.invalid-'+[guid]::NewGuid().ToString('N'))
         throw "Checksum mismatch for $Name. Run Install.cmd again."
     }
@@ -29,7 +41,7 @@ function Get-ReleasePackage([string]$Name,[string]$Hash){
 }
 function Expand-LocalPackage($file,$hash,$prefix,$allowed){
     Write-Host "Checking $file ..."
-    if((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash){throw "Unexpected archive version or damaged download: $file"}
+    if((Get-PackageDigest $file) -ne $hash){throw "Unexpected archive version or damaged download: $file"}
     Write-Host 'Installing files. Please wait...'
     $zip=[IO.Compression.ZipFile]::OpenRead($file)
     try{
